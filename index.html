@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>¡Cuidado con la Trampa!</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #2c3e50; /* Un fondo oscuro y elegante */
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+        }
+
+        #estado {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            height: 1.5rem; /* Para que el texto no empuje el tablero al aparecer */
+        }
+
+        /* El contenedor de los círculos */
+        #tablero {
+            display: grid;
+            /* Crea una cuadrícula de 5 columnas */
+            grid-template-columns: repeat(5, 1fr); 
+            gap: 15px; /* Espacio entre los círculos */
+            padding: 20px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        /* Estilo base de cada círculo */
+        .circulo {
+            width: 60px;
+            height: 60px;
+            background-color: white;
+            border-radius: 50%; /* Esto lo hace redondo */
+            cursor: pointer;
+            transition: all 0.2s ease; /* Animación suave para los cambios */
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        /* Efecto al pasar el mouse */
+        .circulo:hover {
+            transform: scale(1.1); /* Se agranda un poquito */
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+
+        /* Clase que JavaScript añade si el círculo es seguro */
+        .circulo.seguro {
+            background-color: #bdc3c7; /* Gris claro */
+            cursor: default; /* Ya no se puede clickear */
+            box-shadow: none;
+            transform: scale(0.9); /* Se encoge un poco */
+        }
+
+        /* Clase que JavaScript añade si el círculo es la TRAMPA */
+        .circulo.trampa {
+            background-color: #e74c3c !important; /* Rojo intenso */
+            transform: scale(1.2) rotate(10deg); /* Se agranda y gira */
+            box-shadow: 0 0 20px rgba(231, 76, 60, 0.7); /* Brillo rojo */
+            cursor: default;
+            animation: vibrar 0.1s linear infinite; /* Animación de vibración */
+        }
+
+        /* Botón para reiniciar el juego */
+        #reiniciar {
+            margin-top: 30px;
+            padding: 10px 20px;
+            font-size: 1rem;
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: none; /* Escondido al principio */
+        }
+
+        #reiniciar:hover {
+            background-color: #2ecc71;
+        }
+
+        /* Animación de vibración para la trampa */
+        @keyframes vibrar {
+            0% { transform: scale(1.2) translate(0, 0) rotate(10deg); }
+            25% { transform: scale(1.2) translate(-2px, 2px) rotate(10deg); }
+            50% { transform: scale(1.2) translate(2px, -2px) rotate(10deg); }
+            75% { transform: scale(1.2) translate(-2px, -2px) rotate(10deg); }
+            100% { transform: scale(1.2) translate(2px, 2px) rotate(10deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>¡Busca la Salida!</h1>
+    <p>Haz clic en los círculos. ¡Evita la trampa!</p>
+    <div id="estado"></div>
+    <div id="tablero"></div>
+    <button id="reiniciar" onclick="iniciarJuego()">Jugar de Nuevo</button>
+
+    <audio id="sonido-pedo" src="https://www.soundjay.com/human/sounds/fart-01.mp3"></audio>
+
+    <script>
+        const totalCirculos = 20; // ¿Cuántos círculos quieres en total?
+        const tablero = document.getElementById('tablero');
+        const estado = document.getElementById('estado');
+        const botonReiniciar = document.getElementById('reiniciar');
+        const sonidoPedo = document.getElementById('sonido-pedo');
+        
+        let indiceTrampa; // Aquí guardaremos cuál es el círculo trampa
+        let juegoTerminado = false;
+
+        function iniciarJuego() {
+            // 1. Limpiar todo para empezar de nuevo
+            tablero.innerHTML = '';
+            estado.innerText = '¡Suerte!';
+            estado.style.color = 'white';
+            botonReiniciar.style.display = 'none';
+            juegoTerminado = false;
+
+            // 2. Elegir un número al azar para la trampa
+            // Math.random() da un número entre 0 y 1.
+            // Math.floor() lo redondea hacia abajo para tener un entero.
+            indiceTrampa = Math.floor(Math.random() * totalCirculos);
+            console.log("Shhh... la trampa es el círculo número: " + (indiceTrampa + 1)); // Pista en la consola
+
+            // 3. Crear los círculos en el tablero
+            for (let i = 0; i < totalCirculos; i++) {
+                // Crear el elemento div
+                const circulo = document.createElement('div');
+                // Añadirle la clase CSS 'circulo'
+                circulo.classList.add('circulo');
+                // Guardar su índice en un atributo personalizado para saber cuál es
+                circulo.dataset.indice = i;
+
+                // 4. Programar qué pasa cuando le hacen clic
+                circulo.addEventListener('click', alHacerClic);
+
+                // Añadir el círculo al tablero
+                tablero.appendChild(circulo);
+            }
+        }
+
+        function alHacerClic(evento) {
+            // Si el juego ya terminó, no hacemos nada
+            if (juegoTerminado) return;
+
+            // Conseguir el círculo al que se le hizo clic
+            const circuloClickeado = evento.target;
+            // Obtener su índice (convertido a número)
+            const indiceClickeado = parseInt(circuloClickeado.dataset.indice);
+
+            // Verificar si el círculo ya fue clickeado (si tiene la clase 'seguro' o 'trampa')
+            if (circuloClickeado.classList.contains('seguro') || circuloClickeado.classList.contains('trampa')) {
+                return; // No hacer nada si ya se clickeó
+            }
+
+            // --- LÓGICA DEL JUEGO ---
+
+            if (indiceClickeado === indiceTrampa) {
+                // ¡BOOM! Es la trampa
+                perderJuego(circuloClickeado);
+            } else {
+                // ¡A salvo! Es un círculo seguro
+                circuloClickeado.classList.add('seguro');
+                verificarVictoria();
+            }
+        }
+
+        function perderJuego(circuloTrampa) {
+            juegoTerminado = true;
+            
+            // 1. Cambiar el círculo a rojo y animarlo
+            circuloTrampa.classList.add('trampa');
+            
+            // 2. 🎵 ¡REPRODUCIR SONIDO DE PEDO! 🎵
+            sonidoPedo.currentTime = 0; // Reiniciar el sonido por si acaso
+            sonidoPedo.play();
+
+            // 3. Actualizar el mensaje de estado
+            estado.innerText = '¡Ouch! ¡Encontraste la trampa! 💩';
+            estado.style.color = '#e74c3c'; // Texto rojo
+
+            // 4. Mostrar el botón de reiniciar
+            botonReiniciar.style.display = 'block';
+
+            // Opcional: Mostrar dónde estaban los demás círculos (como en el Buscaminas)
+            const todosLosCirculos = document.querySelectorAll('.circulo');
+            todosLosCirculos.forEach((c, index) => {
+                if (index !== indiceTrampa) {
+                    c.classList.add('seguro');
+                }
+            });
+        }
+
+        function verificarVictoria() {
+            // Conseguir todos los círculos que ya son seguros
+            const circulosSeguros = document.querySelectorAll('.circulo.seguro');
+            
+            // Si el número de círculos seguros es igual al total menos uno (la trampa)...
+            if (circulosSeguros.length === totalCirculos - 1) {
+                juegoTerminado = true;
+                estado.innerText = '¡Felicidades! ¡Eres un experto esquivando trampas! 🎉';
+                estado.style.color = '#2ecc71'; // Texto verde
+                botonReiniciar.style.display = 'block';
+            }
+        }
+
+        // --- INICIAR EL JUEGO AL CARGAR LA PÁGINA ---
+        iniciarJuego();
+
+    </script>
+</body>
+</html>
